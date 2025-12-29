@@ -1,0 +1,68 @@
+version: "3.9"
+
+services:
+  backend:
+    container_name: masjid-backend
+    image: masjid-backend:1.0.0
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # ports:
+    #   - "9999:9999"
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+      - backend_node_modules:/app/node_modules
+    # command: sh -c "bun run build && bun start"
+    command: bun run dev
+    restart: always
+    depends_on:
+      - db
+      - seaweedfs
+
+  db:
+    container_name: masjid-database
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: 174nd
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: masjidDatabase
+    ports:
+      - "5545:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: always
+
+  seaweedfs:
+    container_name: masjid-seaweedfs
+    image: chrislusf/seaweedfs:latest
+    command:
+      [
+        "server",
+        "-dir=/data",
+        "-s3",
+        "-iam=false",
+        "-s3.config=/etc/seaweedfs/s3.json",
+      ]
+    ports:
+      # - "9333:9333" # Master UI/API
+      # - "8080:8080" # Volume server
+      - "8888:8888" # Filer UI/API
+      - "8333:8333" # S3 endpoint
+    volumes:
+      - seaweedfs_data:/data #(printf "s3.bucket.create -name masjid\n" | docker exec -i masjid-seaweedfs weed shell -filer localhost:8888)
+      - ./seaweedfs.json:/etc/seaweedfs/s3.json:ro
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+    name: masjid-postgres_data
+  seaweedfs_data:
+    name: masjid-seaweedfs_data
+  backend_node_modules:
+    name: masjid-backend-node_modules
+
+networks:
+  default:
+    name: 174nd
